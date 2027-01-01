@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "nl.wiggert.triplesolar",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "compatibility": ">=5.0.0",
   "sdk": 3,
   "platforms": [
@@ -121,6 +121,38 @@
           }
         ],
         "id": "set_boiler_mode"
+      },
+      {
+        "title": {
+          "en": "Set desired boiler temperature",
+          "nl": "Stel gewenste boilertemperatuur in"
+        },
+        "titleFormatted": {
+          "en": "Set desired boiler temperature to [[temperature]]",
+          "nl": "Stel gewenste boilertemperatuur in op [[temperature]]"
+        },
+        "hint": {
+          "en": "Sets the temperature the heat pump heats the boiler to (30 to 70 °C)",
+          "nl": "Stelt de temperatuur in waarop de warmtepomp de boiler verwarmt (30 tot 70 °C)"
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "device",
+            "filter": "driver_id=triplesolar"
+          },
+          {
+            "name": "temperature",
+            "type": "number",
+            "min": 30,
+            "max": 70,
+            "step": 0.5,
+            "placeholder": {
+              "en": "53.5"
+            }
+          }
+        ],
+        "id": "set_boiler_temperature"
       }
     ]
   },
@@ -132,14 +164,91 @@
       },
       "class": "heater",
       "capabilities": [
+        "onoff.boiler",
+        "target_temperature.boiler",
+        "measure_temperature.boiler",
         "measure_temperature",
-        "onoff.boiler"
+        "measure_temperature.room_setpoint",
+        "heating_state",
+        "hot_water_state",
+        "compressor_on",
+        "electric_element_on",
+        "alarm_generic",
+        "measure_temperature.source_return",
+        "measure_temperature.source_supply",
+        "measure_temperature.distribution_return",
+        "measure_temperature.distribution_supply",
+        "measure_temperature.compressor_discharge",
+        "measure_power"
       ],
       "capabilitiesOptions": {
         "onoff.boiler": {
           "title": {
             "en": "Boiler mode",
             "nl": "Boiler modus"
+          }
+        },
+        "target_temperature.boiler": {
+          "title": {
+            "en": "Desired boiler temperature",
+            "nl": "Gewenste boilertemperatuur"
+          },
+          "min": 30,
+          "max": 70,
+          "step": 0.5
+        },
+        "measure_temperature": {
+          "title": {
+            "en": "Room temperature",
+            "nl": "Kamertemperatuur"
+          }
+        },
+        "measure_temperature.room_setpoint": {
+          "title": {
+            "en": "Desired room temperature",
+            "nl": "Gewenste kamertemperatuur"
+          }
+        },
+        "measure_temperature.boiler": {
+          "title": {
+            "en": "Boiler temperature",
+            "nl": "Boilertemperatuur"
+          }
+        },
+        "measure_temperature.source_return": {
+          "title": {
+            "en": "Source return",
+            "nl": "Bron retour"
+          }
+        },
+        "measure_temperature.source_supply": {
+          "title": {
+            "en": "Source supply",
+            "nl": "Bron aanvoer"
+          }
+        },
+        "measure_temperature.distribution_return": {
+          "title": {
+            "en": "Distribution return",
+            "nl": "Afgifte retour"
+          }
+        },
+        "measure_temperature.distribution_supply": {
+          "title": {
+            "en": "Distribution supply",
+            "nl": "Afgifte aanvoer"
+          }
+        },
+        "measure_temperature.compressor_discharge": {
+          "title": {
+            "en": "Compressor discharge",
+            "nl": "Compressor heetgas"
+          }
+        },
+        "alarm_generic": {
+          "title": {
+            "en": "Heat pump fault",
+            "nl": "Storing warmtepomp"
           }
         }
       },
@@ -193,5 +302,198 @@
       },
       "id": "triplesolar"
     }
-  ]
+  ],
+  "capabilities": {
+    "compressor_on": {
+      "type": "boolean",
+      "title": {
+        "en": "Compressor",
+        "nl": "Compressor"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "electric_element_on": {
+      "type": "boolean",
+      "title": {
+        "en": "Electric element",
+        "nl": "Elektrisch element"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor"
+    },
+    "heating_state": {
+      "type": "enum",
+      "title": {
+        "en": "Heating/cooling state",
+        "nl": "Status verwarmen/koelen"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "values": [
+        {
+          "id": "OFF",
+          "title": {
+            "en": "Off",
+            "nl": "Uit"
+          }
+        },
+        {
+          "id": "STANDBY",
+          "title": {
+            "en": "Standby",
+            "nl": "Stand-by"
+          }
+        },
+        {
+          "id": "STARTUP",
+          "title": {
+            "en": "Starting up",
+            "nl": "Opstarten"
+          }
+        },
+        {
+          "id": "PASSIVE_HEAT",
+          "title": {
+            "en": "Passive heating",
+            "nl": "Passief verwarmen"
+          }
+        },
+        {
+          "id": "COMBINED_HEAT",
+          "title": {
+            "en": "Combined heating",
+            "nl": "Gecombineerd verwarmen"
+          }
+        },
+        {
+          "id": "ACTIVE_HEAT",
+          "title": {
+            "en": "Active heating",
+            "nl": "Actief verwarmen"
+          }
+        },
+        {
+          "id": "BACKUP_HEAT",
+          "title": {
+            "en": "Backup heating",
+            "nl": "Backup verwarmen"
+          }
+        },
+        {
+          "id": "BOOST_HEAT",
+          "title": {
+            "en": "Boost heating",
+            "nl": "Boost verwarmen"
+          }
+        },
+        {
+          "id": "HEAT_PAUSE",
+          "title": {
+            "en": "Heating pause",
+            "nl": "Verwarmingspauze"
+          }
+        },
+        {
+          "id": "PASSIVE_COOL",
+          "title": {
+            "en": "Passive cooling",
+            "nl": "Passief koelen"
+          }
+        },
+        {
+          "id": "COMBINED_COOL",
+          "title": {
+            "en": "Combined cooling",
+            "nl": "Gecombineerd koelen"
+          }
+        },
+        {
+          "id": "ACTIVE_COOL",
+          "title": {
+            "en": "Active cooling",
+            "nl": "Actief koelen"
+          }
+        },
+        {
+          "id": "COOL_PAUSE",
+          "title": {
+            "en": "Cooling pause",
+            "nl": "Koelpauze"
+          }
+        }
+      ]
+    },
+    "hot_water_state": {
+      "type": "enum",
+      "title": {
+        "en": "Hot water state",
+        "nl": "Status tapwater"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "values": [
+        {
+          "id": "OFF",
+          "title": {
+            "en": "Off",
+            "nl": "Uit"
+          }
+        },
+        {
+          "id": "START_UP",
+          "title": {
+            "en": "Starting up",
+            "nl": "Opstarten"
+          }
+        },
+        {
+          "id": "PASSIVE",
+          "title": {
+            "en": "Passive heating",
+            "nl": "Passief verwarmen"
+          }
+        },
+        {
+          "id": "COMBINED",
+          "title": {
+            "en": "Combined heating",
+            "nl": "Gecombineerd verwarmen"
+          }
+        },
+        {
+          "id": "ACTIVE",
+          "title": {
+            "en": "Active heating",
+            "nl": "Actief verwarmen"
+          }
+        },
+        {
+          "id": "BACKUP",
+          "title": {
+            "en": "Backup heating",
+            "nl": "Backup verwarmen"
+          }
+        },
+        {
+          "id": "BOOST",
+          "title": {
+            "en": "Boost heating",
+            "nl": "Boost verwarmen"
+          }
+        },
+        {
+          "id": "PAUSE",
+          "title": {
+            "en": "Pause",
+            "nl": "Pauze"
+          }
+        }
+      ]
+    }
+  }
 }

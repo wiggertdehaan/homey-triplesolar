@@ -27,6 +27,11 @@ class TripleSolarDriver extends Driver {
       await device.onCapabilityBoilerMode(newMode);
       return true;
     });
+
+    this.homey.flow.getActionCard('set_boiler_temperature').registerRunListener(async (args) => {
+      await args.device.onCapabilityTargetTemperature(args.temperature);
+      return true;
+    });
   }
 
   // Method to activate the boiler mode changed trigger
@@ -61,11 +66,12 @@ class TripleSolarDriver extends Driver {
 
     session.setHandler('login', async (data) => {
       try {
-        this.log('Login handler called with data:', JSON.stringify(data));
         username = data.username;
         password = data.password;
 
-        this.log(`Attempting to login with username: ${username}`);
+        // Never log the password, and mask the email address
+        const maskedUsername = username.replace(/(.{2})(.*)(@.*)/, '$1***$3');
+        this.log(`Attempting to login with username: ${maskedUsername}`);
         const response = await fetch('https://app.triplesolar.eu/auth/login', {
           method: 'POST',
           headers: {
@@ -218,7 +224,6 @@ fragment InterfaceFields on Interface {
                 refreshToken: refreshToken,
                 lastMessage: interfaceObj.lastMessage
               },
-              capabilities: ['target_temperature', 'measure_temperature', 'measure_power', 'onoff.boiler'],
               available: interfaceObj.isOnline
             };
           });
@@ -281,8 +286,7 @@ fragment InterfaceFields on Interface {
                   accessToken: accessToken,
                   refreshToken: refreshToken
                 },
-                capabilities: ['target_temperature', 'measure_temperature', 'measure_power', 'onoff.boiler'],
-                available: interfaceObj.isOnline
+                  available: interfaceObj.isOnline
               };
             });
             

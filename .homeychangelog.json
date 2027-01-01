@@ -10,5 +10,8 @@
   },
   "1.0.4": {
     "en": "Changed images & titles"
+  },
+  "1.1.0": {
+    "en": "Fixed setting the boiler temperature. Added a fault alarm, heat pump status and room temperature. The app now recovers by itself after a connection problem."
   }
 }
