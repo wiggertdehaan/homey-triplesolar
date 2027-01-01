@@ -1,0 +1,10 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Compressor",
+    "nl": "Compressor"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

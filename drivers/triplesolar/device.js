@@ -6,6 +6,11 @@ const fetch = require('node-fetch');
 const TRIPLESOLAR_API = 'https://app.triplesolar.eu/graphql';
 const TRIPLESOLAR_AUTH = 'https://app.triplesolar.eu/auth';
 
+// Error codes the TripleSolar web app treats as fatal; other codes are only logged
+const FATAL_ERRORS = new Set([
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 26, 28, 31, 34, 37, 40, 43, 45, 48, 51, 53, 56, 57, 59, 62, 63
+]);
+
 class TripleSolarDevice extends Device {
 
   async onInit() {
@@ -20,30 +25,19 @@ class TripleSolarDevice extends Device {
     
     // Variable to keep track of when the boiler mode is manually set
     this.lastBoilerModeChange = 0;
+    this.lastTargetTemperatureChange = 0;
 
     // Store the time of the last successful token refresh
     this.lastSuccessfulTokenRefresh = 0;
+
+    // Set when the startup login failed, so the next poll logs in first
+    this.needsLogin = false;
 
     // Log info about the tokens (without sensitive information)
     this.log(`Stored tokens: accessToken ${this.accessToken ? 'present' : 'missing'}, refreshToken ${this.refreshToken ? 'present' : 'missing'}, password ${this.password ? 'present' : 'missing'}`);
 
     // Ensure all capabilities are registered
-    const requiredCapabilities = [
-      'onoff.boiler',
-      'measure_temperature.boiler',
-      'target_temperature.boiler',
-      'measure_temperature.source_return',
-      'measure_temperature.source_supply',
-      'measure_temperature.distribution_return',
-      'measure_temperature.distribution_supply',
-      'measure_temperature.compressor_discharge'
-    ];
-
-    for (const capability of requiredCapabilities) {
-      if (!this.hasCapability(capability)) {
-        await this.addCapability(capability);
-      }
-    }
+    await this.syncCapabilities();
 
     // Register capability listeners
     this.registerCapabilityListener('onoff.boiler', this.onCapabilityBoilerMode.bind(this));
@@ -69,9 +63,9 @@ class TripleSolarDevice extends Device {
             this.log('Direct login successful');
             this.lastSuccessfulTokenRefresh = now;
           } else {
-            this.log('Direct login failed');
+            this.log('Direct login failed, polling will retry');
+            this.needsLogin = true;
             await this.setUnavailable('Login failed, please check your credentials');
-            return;
           }
         } else {
           this.log('AccessToken could not be refreshed and no password available');
@@ -86,9 +80,9 @@ class TripleSolarDevice extends Device {
           this.log('Direct login successful');
           this.lastSuccessfulTokenRefresh = now;
         } else {
-          this.log('Direct login failed');
+          this.log('Direct login failed, polling will retry');
+          this.needsLogin = true;
           await this.setUnavailable('Login failed, please check your credentials');
-          return;
         }
       } else if (!this.accessToken) {
         this.log('No tokens available, login required');
@@ -120,6 +114,7 @@ class TripleSolarDevice extends Device {
   async onDeleted() {
     // Stop polling when device is deleted
     this.homey.clearInterval(this.pollInterval);
+    this.homey.clearTimeout(this.retryTimeout);
     this.log('Device deleted, polling stopped');
     
     // Note: We don't clear app-wide credentials here since the user
@@ -135,14 +130,27 @@ class TripleSolarDevice extends Device {
   }
   
   // Increment error counter and handle unavailability
-  async handleError() {
+  async handleError(error) {
     this.consecutiveErrors++;
     
     if (this.consecutiveErrors >= this.maxConsecutiveErrors) {
       this.error(`${this.consecutiveErrors} consecutive errors, setting device unavailable`);
-      await this.setUnavailable('Connection lost. Trying to reconnect...');
+      // Keep the login message visible if the login itself is the problem
+      if (!this.needsLogin) {
+        await this.setUnavailable('Connection lost. Trying to reconnect...');
+      }
+    } else if (error.message.includes('rate limiter')) {
+      // TripleSolar limits requests per day, so retrying quickly makes it worse
+      this.log('Daily request limit reached, waiting for the hourly poll');
     } else {
-      this.log(`Error ${this.consecutiveErrors}/${this.maxConsecutiveErrors}, device still available`);
+      this.log(`Error ${this.consecutiveErrors}/${this.maxConsecutiveErrors}, retrying in 5 minutes`);
+      // Retry quickly a few times, then fall back to the hourly poll
+      this.homey.clearTimeout(this.retryTimeout);
+      this.retryTimeout = this.homey.setTimeout(() => {
+        this.pollTripleSolar().catch(err => {
+          this.error('Retry poll error:', err);
+        });
+      }, 5 * 60 * 1000);
     }
   }
 
@@ -431,6 +439,13 @@ class TripleSolarDevice extends Device {
 
   async pollTripleSolar() {
     try {
+      if (this.needsLogin) {
+        if (!await this.loginWithCredentials()) {
+          throw new Error('Login failed');
+        }
+        this.needsLogin = false;
+      }
+
       // Get extended heat pump status with the new GraphQL query
       const result = await this.makeApiCall(
         'ReadHeatPumpSettings',
@@ -473,6 +488,7 @@ class TripleSolarDevice extends Device {
               dhwBoostEnabled
               boostSourceTemp
               errors
+              auxInputTemp
               dhwBoilerTemp
               compressorOn
               electricElementOn
@@ -502,7 +518,14 @@ class TripleSolarDevice extends Device {
         }`
       );
       
-      if (result.data && result.data.interface) {
+      if (result.errors?.length) {
+        this.error('GraphQL errors in poll response:', JSON.stringify(result.errors));
+      }
+
+      // Without heat pump data the poll failed, even if the HTTP status was 200
+      if (!result.data?.interface?.pvtHeatPump) {
+        throw new Error(`No heat pump data in API response: ${result.errors?.[0]?.message || 'no error given'}`);
+      } else {
         const interfaceObj = result.data.interface;
         const heatPump = interfaceObj.pvtHeatPump;
         const openTherm = interfaceObj.openTherm;
@@ -528,6 +551,8 @@ class TripleSolarDevice extends Device {
         await this.setCapabilityValue('measure_temperature.distribution_return', heatPump.sinkInTemp);
         await this.setCapabilityValue('measure_temperature.distribution_supply', heatPump.sinkOutTemp);
         await this.setCapabilityValue('measure_temperature.compressor_discharge', heatPump.compressorDischarge);
+
+        await this.updateStatusCapabilities(interfaceObj);
 
         // Energy consumption (if available)
         if (heatPump.sourcePumpPerc !== undefined) {
@@ -563,6 +588,8 @@ class TripleSolarDevice extends Device {
         }
       }
       
+      await this.logInstallationInfo(result.data.interface);
+
       // Reset error counter on successful poll
       this.resetErrorCounter();
       
@@ -575,32 +602,141 @@ class TripleSolarDevice extends Device {
     } catch (error) {
       this.error('Error polling TripleSolar:', error);
       // Handle consecutive errors
-      await this.handleError();
+      await this.handleError(error);
+    }
+  }
+
+  // Bring devices paired with an older version in line with the driver manifest
+  async syncCapabilities() {
+    const { capabilities, capabilitiesOptions } = this.driver.manifest;
+
+    for (const capability of capabilities) {
+      if (!this.hasCapability(capability)) {
+        await this.addCapability(capability);
+      }
+    }
+
+    // Older versions added a thermostat control that never did anything
+    if (this.hasCapability('target_temperature')) {
+      await this.removeCapability('target_temperature');
+    }
+
+    // Setting options is expensive, so only do it when they differ
+    for (const [capability, options] of Object.entries(capabilitiesOptions)) {
+      let current = {};
+      try {
+        current = this.getCapabilityOptions(capability) || {};
+      } catch (error) {
+        // No options set yet
+      }
+      const differs = Object.keys(options)
+        .some(key => JSON.stringify(current[key]) !== JSON.stringify(options[key]));
+      if (differs) {
+        await this.setCapabilityOptions(capability, options);
+      }
+    }
+  }
+
+  // Set an enum capability, ignoring states this app does not know
+  async setStateCapability(capability, value) {
+    try {
+      await this.setCapabilityValue(capability, value ?? null);
+    } catch (error) {
+      this.error(`Unknown value for ${capability}: ${value}`, error);
+    }
+  }
+
+  async updateStatusCapabilities(interfaceObj) {
+    const heatPump = interfaceObj.pvtHeatPump;
+
+    await this.setStateCapability('heating_state', heatPump.spaceHeatingCoolingState);
+    await this.setStateCapability('hot_water_state', heatPump.dhwState);
+    await this.setCapabilityValue('compressor_on', heatPump.compressorOn ?? null);
+    await this.setCapabilityValue('electric_element_on', heatPump.electricElementOn ?? null);
+
+    const errors = heatPump.errors || [];
+    if (errors.length) {
+      this.log('Heat pump error codes:', errors.map(code => `E-${code}`).join(', '));
+    }
+    await this.setCapabilityValue('alarm_generic', errors.some(code => FATAL_ERRORS.has(Number(code))));
+
+    // The room temperature comes from the sensor that controls the heating
+    const usesRoomSensor = heatPump.roomControlType === 'ROOM_SENSOR';
+    const roomTemp = usesRoomSensor ? heatPump.auxInputTemp : interfaceObj.openTherm?.roomTemp;
+    const roomSetpoint = usesRoomSensor ? heatPump.shRoomSetpTemp : interfaceObj.openTherm?.roomSetpTemp;
+    await this.setCapabilityValue('measure_temperature', roomTemp ?? null);
+    await this.setCapabilityValue('measure_temperature.room_setpoint', roomSetpoint ?? null);
+
+    // A poll shortly after a manual change can still return the old value
+    if (Date.now() - this.lastTargetTemperatureChange >= 5 * 60 * 1000) {
+      await this.setCapabilityValue('target_temperature.boiler', heatPump.dhwAutoTemp ?? null);
+    }
+  }
+
+  // Log once per app start which firmware and meters this installation has
+  async logInstallationInfo(interfaceObj) {
+    if (this.installationInfoLogged) return;
+    this.installationInfoLogged = true;
+
+    this.log('Installation:', {
+      heatPumpFirmware: interfaceObj.pvtHeatPump.firmwareVersion,
+      interfaceFirmware: interfaceObj.firmwareVersion?.version,
+      roomControlType: interfaceObj.pvtHeatPump.roomControlType
+    });
+
+    try {
+      const until = new Date();
+      const from = new Date(until.getTime() - 60 * 60 * 1000);
+      const result = await this.makeApiCall(
+        'InterfaceMeters',
+        { interfaceId: this.interfaceId, from: from.toISOString(), until: until.toISOString() },
+        `query InterfaceMeters($interfaceId: String!, $from: Time!, $until: Time) {
+          interface(interfaceId: $interfaceId) {
+            id
+            logs(from: $from, until: $until) {
+              data {
+                timestamp
+                heatPumpElectricityMeter { power }
+                heatingHeatMeter { power flow }
+                sourceHeatMeter { power flow }
+              }
+            }
+          }
+        }`
+      );
+      if (result.errors?.length) {
+        this.error('GraphQL errors in meter response:', JSON.stringify(result.errors));
+      }
+      const data = result.data?.interface?.logs?.data || [];
+      this.log('Meters, last hour:', { samples: data.length, latest: data[data.length - 1] });
+    } catch (error) {
+      this.error('Could not read meters:', error);
     }
   }
 
   async onCapabilityTargetTemperature(value) {
     try {
       const result = await this.makeApiCall(
-        'SetTargetTemperature',
+        'UpdatePvtHeatPumpSettings',
         {
-          interfaceId: this.interfaceId,
-          temperature: value
+          interfaceIds: [this.interfaceId],
+          pvtHeatPumpdata: { dhwAutoTemp: value }
         },
-        `mutation SetTargetTemperature($interfaceId: ID!, $temperature: Float!) {
-          setTargetTemperature(interfaceId: $interfaceId, temperature: $temperature) {
-            success
-            message
-            __typename
-          }
+        `mutation UpdatePvtHeatPumpSettings($interfaceIds: [String!]!, $pvtHeatPumpdata: PvtHeatPumpInput!) {
+          updatePvtHeatPump(data: $pvtHeatPumpdata, interfaceIds: $interfaceIds)
         }`
       );
-      
-      if (result.data && result.data.setTargetTemperature && result.data.setTargetTemperature.success) {
-        await this.setCapabilityValue('target_temperature.boiler', value);
-      } else {
-        throw new Error(result.data?.setTargetTemperature?.message || 'Failed to set temperature');
+
+      if (result.errors?.length) {
+        throw new Error(JSON.stringify(result.errors));
       }
+      const updated = result.data?.updatePvtHeatPump;
+      if (updated !== true && updated !== null) {
+        throw new Error('Unexpected response when setting temperature');
+      }
+
+      this.lastTargetTemperatureChange = Date.now();
+      await this.setCapabilityValue('target_temperature.boiler', value);
     } catch (error) {
       this.error('Failed to set target temperature:', error);
       throw new Error('Failed to set target temperature');
@@ -627,7 +763,10 @@ class TripleSolarDevice extends Device {
           }`
         );
         
-        if (result.data && (result.data.updatePvtHeatPump === true || result.data.updatePvtHeatPump === null)) {
+        // A failed mutation also returns null, but then with an errors array
+        if (result.errors?.length) {
+          this.error('GraphQL errors in boiler mode response:', JSON.stringify(result.errors));
+        } else if (result.data && (result.data.updatePvtHeatPump === true || result.data.updatePvtHeatPump === null)) {
           this.log('Boiler mode successfully updated to', value ? 'AUTO' : 'OFF');
           await this.setCapabilityValue('onoff.boiler', value);
           

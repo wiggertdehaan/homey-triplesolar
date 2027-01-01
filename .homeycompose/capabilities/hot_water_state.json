@@ -1,0 +1,68 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Hot water state",
+    "nl": "Status tapwater"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "values": [
+    {
+      "id": "OFF",
+      "title": {
+        "en": "Off",
+        "nl": "Uit"
+      }
+    },
+    {
+      "id": "START_UP",
+      "title": {
+        "en": "Starting up",
+        "nl": "Opstarten"
+      }
+    },
+    {
+      "id": "PASSIVE",
+      "title": {
+        "en": "Passive heating",
+        "nl": "Passief verwarmen"
+      }
+    },
+    {
+      "id": "COMBINED",
+      "title": {
+        "en": "Combined heating",
+        "nl": "Gecombineerd verwarmen"
+      }
+    },
+    {
+      "id": "ACTIVE",
+      "title": {
+        "en": "Active heating",
+        "nl": "Actief verwarmen"
+      }
+    },
+    {
+      "id": "BACKUP",
+      "title": {
+        "en": "Backup heating",
+        "nl": "Backup verwarmen"
+      }
+    },
+    {
+      "id": "BOOST",
+      "title": {
+        "en": "Boost heating",
+        "nl": "Boost verwarmen"
+      }
+    },
+    {
+      "id": "PAUSE",
+      "title": {
+        "en": "Pause",
+        "nl": "Pauze"
+      }
+    }
+  ]
+}

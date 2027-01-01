@@ -1,0 +1,103 @@
+{
+  "type": "enum",
+  "title": {
+    "en": "Heating/cooling state",
+    "nl": "Status verwarmen/koelen"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "values": [
+    {
+      "id": "OFF",
+      "title": {
+        "en": "Off",
+        "nl": "Uit"
+      }
+    },
+    {
+      "id": "STANDBY",
+      "title": {
+        "en": "Standby",
+        "nl": "Stand-by"
+      }
+    },
+    {
+      "id": "STARTUP",
+      "title": {
+        "en": "Starting up",
+        "nl": "Opstarten"
+      }
+    },
+    {
+      "id": "PASSIVE_HEAT",
+      "title": {
+        "en": "Passive heating",
+        "nl": "Passief verwarmen"
+      }
+    },
+    {
+      "id": "COMBINED_HEAT",
+      "title": {
+        "en": "Combined heating",
+        "nl": "Gecombineerd verwarmen"
+      }
+    },
+    {
+      "id": "ACTIVE_HEAT",
+      "title": {
+        "en": "Active heating",
+        "nl": "Actief verwarmen"
+      }
+    },
+    {
+      "id": "BACKUP_HEAT",
+      "title": {
+        "en": "Backup heating",
+        "nl": "Backup verwarmen"
+      }
+    },
+    {
+      "id": "BOOST_HEAT",
+      "title": {
+        "en": "Boost heating",
+        "nl": "Boost verwarmen"
+      }
+    },
+    {
+      "id": "HEAT_PAUSE",
+      "title": {
+        "en": "Heating pause",
+        "nl": "Verwarmingspauze"
+      }
+    },
+    {
+      "id": "PASSIVE_COOL",
+      "title": {
+        "en": "Passive cooling",
+        "nl": "Passief koelen"
+      }
+    },
+    {
+      "id": "COMBINED_COOL",
+      "title": {
+        "en": "Combined cooling",
+        "nl": "Gecombineerd koelen"
+      }
+    },
+    {
+      "id": "ACTIVE_COOL",
+      "title": {
+        "en": "Active cooling",
+        "nl": "Actief koelen"
+      }
+    },
+    {
+      "id": "COOL_PAUSE",
+      "title": {
+        "en": "Cooling pause",
+        "nl": "Koelpauze"
+      }
+    }
+  ]
+}

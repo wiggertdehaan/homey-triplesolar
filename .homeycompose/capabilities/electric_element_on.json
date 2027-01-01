@@ -1,0 +1,10 @@
+{
+  "type": "boolean",
+  "title": {
+    "en": "Electric element",
+    "nl": "Elektrisch element"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor"
+}

@@ -5,14 +5,91 @@
   },
   "class": "heater",
   "capabilities": [
+    "onoff.boiler",
+    "target_temperature.boiler",
+    "measure_temperature.boiler",
     "measure_temperature",
-    "onoff.boiler"
+    "measure_temperature.room_setpoint",
+    "heating_state",
+    "hot_water_state",
+    "compressor_on",
+    "electric_element_on",
+    "alarm_generic",
+    "measure_temperature.source_return",
+    "measure_temperature.source_supply",
+    "measure_temperature.distribution_return",
+    "measure_temperature.distribution_supply",
+    "measure_temperature.compressor_discharge",
+    "measure_power"
   ],
   "capabilitiesOptions": {
     "onoff.boiler": {
       "title": {
         "en": "Boiler mode",
         "nl": "Boiler modus"
+      }
+    },
+    "target_temperature.boiler": {
+      "title": {
+        "en": "Desired boiler temperature",
+        "nl": "Gewenste boilertemperatuur"
+      },
+      "min": 30,
+      "max": 70,
+      "step": 0.5
+    },
+    "measure_temperature": {
+      "title": {
+        "en": "Room temperature",
+        "nl": "Kamertemperatuur"
+      }
+    },
+    "measure_temperature.room_setpoint": {
+      "title": {
+        "en": "Desired room temperature",
+        "nl": "Gewenste kamertemperatuur"
+      }
+    },
+    "measure_temperature.boiler": {
+      "title": {
+        "en": "Boiler temperature",
+        "nl": "Boilertemperatuur"
+      }
+    },
+    "measure_temperature.source_return": {
+      "title": {
+        "en": "Source return",
+        "nl": "Bron retour"
+      }
+    },
+    "measure_temperature.source_supply": {
+      "title": {
+        "en": "Source supply",
+        "nl": "Bron aanvoer"
+      }
+    },
+    "measure_temperature.distribution_return": {
+      "title": {
+        "en": "Distribution return",
+        "nl": "Afgifte retour"
+      }
+    },
+    "measure_temperature.distribution_supply": {
+      "title": {
+        "en": "Distribution supply",
+        "nl": "Afgifte aanvoer"
+      }
+    },
+    "measure_temperature.compressor_discharge": {
+      "title": {
+        "en": "Compressor discharge",
+        "nl": "Compressor heetgas"
+      }
+    },
+    "alarm_generic": {
+      "title": {
+        "en": "Heat pump fault",
+        "nl": "Storing warmtepomp"
       }
     }
   },
